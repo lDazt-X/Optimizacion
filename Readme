@@ -1,0 +1,97 @@
+# Metaheurísticas — Implementaciones Guiadas
+
+Repositorio de práctica para la implementación de cinco métodos clásicos de
+optimización combinatoria y continua: un método **exacto** (Branch & X) y
+cuatro **metaheurísticas** (Tabu Search, Ant Colony Optimization, Algoritmo
+Genético y Simulated Annealing).
+
+El objetivo es completar los **esqueletos de código** provistos en `code/`
+siguiendo la guía teórica disponible en `informe_metaheuristicas.docx`, de
+modo que todos los métodos se evalúen sobre una **misma instancia de
+referencia** del Problema del Vendedor Viajero (TSP, 20 ciudades), generada
+de forma reproducible por `code/common.py`.
+
+## Estructura del repositorio
+
+```
+.
+├── README.md
+├── informe_metaheuristicas.docx   # Informe técnico (teoría, pseudocódigo,
+│                                   # parámetros, complejidad, referencias)
+└── code/
+    ├── common.py                          # Utilidades compartidas (instancia TSP,
+    │                                       # matriz de distancias, longitud de tour,
+    │                                       # funciones de graficado)
+    ├── 01_branch_and_bound_skeleton.py     # Branch & Bound (TSP y Knapsack 0/1)
+    ├── 02_tabu_search_skeleton.py          # Tabu Search (TSP 2-opt y Knapsack 0/1)
+    ├── 03_ant_colony_optimization_skeleton.py  # ACO (TSP y camino más corto en grafo)
+    ├── 04_genetic_algorithm_skeleton.py    # Algoritmo Genético (TSP y Rastrigin)
+    └── 05_simulated_annealing_skeleton.py  # Simulated Annealing (TSP y Rastrigin)
+```
+
+## Casos cubiertos
+
+| # | Método | Tipo | Casos de estudio |
+|---|--------|------|-------------------|
+| 01 | Branch & Bound / Branch & X | Exacto (búsqueda en árbol) | TSP (9 ciudades) y Knapsack 0/1 |
+| 02 | Tabu Search | Heurística de trayectoria | TSP con vecindario 2-opt y Knapsack 0/1 |
+| 03 | Ant Colony Optimization | Heurística poblacional / enjambre | TSP (20 ciudades) y camino más corto en grafo |
+| 04 | Algoritmo Genético | Heurística poblacional | TSP (codificación por permutación) y función Rastrigin |
+| 05 | Simulated Annealing | Heurística de trayectoria | TSP con 2-opt y función Rastrigin |
+
+Todas las funciones objetivo, generación de instancias y utilidades de
+graficado se apoyan en `code/common.py`, que define:
+
+- `make_tsp_instance(n, seed)` — instancia reproducible de coordenadas.
+- `distance_matrix(coords)` — matriz de distancias euclidianas.
+- `tour_length(tour, D)` — longitud de un tour cerrado.
+- `plot_tour(...)` y `plot_convergence(...)` — utilidades de visualización.
+
+## Cómo trabajar con este repositorio
+
+1. **Leer el informe** (`informe_metaheuristicas.docx`): cada sección
+   corresponde a un archivo en `code/` y describe la intuición del método,
+   el pseudocódigo de referencia, los parámetros clave, su efecto y la
+   complejidad asociada.
+2. **Completar los `TODO`** de cada esqueleto, respetando las firmas de
+   función y los contratos descritos en los docstrings.
+3. **Validar contra una solución de referencia** cuando exista: por ejemplo,
+   el Branch & Bound del TSP (9 ciudades) puede verificarse contra
+   `tsp_brute_force`, y el Knapsack contra `knapsack_dp`.
+4. **Comparar métodos** sobre la misma instancia de 20 ciudades para discutir
+   el trade-off entre calidad de solución y costo computacional.
+
+## Entorno
+
+```bash
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+```
+
+### `requirements.txt` sugerido
+
+```
+numpy
+matplotlib
+networkx
+```
+
+## Orden de estudio sugerido
+
+1. **Simulated Annealing** — el método de un solo punto más simple.
+2. **Tabu Search** — búsqueda local con memoria.
+3. **Algoritmo Genético** — métodos poblacionales.
+4. **Ant Colony Optimization** — métodos de enjambre / estigmergia.
+5. **Branch & X** — método exacto, para contrastar contra las metaheurísticas.
+
+## Referencias generales
+
+- Glover & Laguna, *Tabu Search* (1997).
+- Dorigo & Stützle, *Ant Colony Optimization* (2004).
+- Holland, *Adaptation in Natural and Artificial Systems* (1975).
+- Kirkpatrick, Gelatt & Vecchi (1983), *Optimization by Simulated Annealing*, *Science*.
+- Wolsey, *Integer Programming* (1998).
+
+## Licencia
+
+Material de uso académico/educativo.
