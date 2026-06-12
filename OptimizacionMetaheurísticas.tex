@@ -1,0 +1,1436 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[spanish]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsthm}
+
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\usepackage{hyperref}
+
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\author{
+Jhoe Castillo\\
+Optimizacion\\
+Andres bello\\
+11/06/2026
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\tableofcontents
+
+\newpage
+
+\section{Introducción}
+
+La optimización es una de las áreas más importantes dentro de la investigación operativa y las ciencias de la computación, ya que permite encontrar soluciones eficientes para problemas complejos presentes en distintos contextos reales. Entre sus aplicaciones se encuentran la planificación de rutas, la asignación de recursos, la programación de tareas y el diseño de sistemas inteligentes.
+
+A medida que aumenta el tamaño y la complejidad de los problemas, los métodos exactos pueden volverse computacionalmente costosos. Por esta razón, se han desarrollado diversas metaheurísticas capaces de obtener soluciones de alta calidad en tiempos razonables, sacrificando en algunos casos la garantía de alcanzar el óptimo global.
+
+El presente informe tiene como objetivo estudiar y analizar cinco técnicas ampliamente utilizadas en el ámbito de la optimización: Branch & X (incluyendo sus variantes Branch & Bound, Branch & Cut y Branch & Price), Tabu Search, Ant Colony Optimization (ACO), Algoritmos Genéticos (GA) y Simulated Annealing (SA). Para cada método se describen sus fundamentos teóricos, mecanismos de funcionamiento, principales parámetros y aplicaciones más relevantes.
+
+Con el fin de facilitar la comparación entre los distintos enfoques, se utiliza una instancia común del Problema del Vendedor Viajero (Travelling Salesman Problem, TSP), complementada con otros casos de estudio representativos, como el problema de la mochila 0/1 (Knapsack) y la optimización continua mediante la función de Rastrigin.
+
+Finalmente, se realiza un análisis comparativo de las técnicas estudiadas, destacando sus fortalezas, limitaciones y ámbitos de aplicación. Esto permite comprender las diferencias entre los métodos exactos y las metaheurísticas, así como identificar las situaciones en las que cada estrategia resulta más adecuada.
+
+
+\subsection{Comparación general}
+
+La siguiente tabla resume las características principales de los cinco métodos abordados:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{p{2.6cm}p{2cm}p{2cm}p{2cm}p{2cm}p{2cm}}
+\begin{table}[H]
+\centering
+\small
+
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llllll}
+\toprule
+
+Aspecto &
+Branch \& X &
+Tabu Search &
+ACO &
+Algoritmo Genético &
+Simulated Annealing \\
+
+\midrule
+
+¿Garantiza el óptimo? &
+Sí &
+No &
+No &
+No &
+No \\
+
+Soluciones gestionadas &
+1 (+ árbol) &
+1 &
+Varias hormigas &
+Población &
+1 \\
+
+Tipo &
+Exacto &
+Trayectoria &
+Enjambre &
+Poblacional &
+Trayectoria \\
+
+Parámetros clave &
+Cotas y ramificación &
+Tenure &
+$\alpha,\beta,\rho$ &
+Población, cruza y mutación &
+$T_0,\alpha$ \\
+
+Idea principal &
+Podar ramas &
+Memoria tabú &
+Feromonas &
+Evolución &
+Aceptación probabilística \\
+
+\bottomrule
+\end{tabular}
+}
+
+\end{table}
+\end{tabular}
+\caption{Comparación general de los métodos estudiados}
+\end{table}
+
+\subsection{Instancia de referencia compartida}
+
+Todas las implementaciones comparten la siguiente instancia base, definida en el módulo común del repositorio:
+
+\begin{itemize}
+\item Generación: coordenadas de $n=20$ ciudades en el cuadrado unitario mediante un generador pseudoaleatorio inicializado con la semilla 42.
+
+\item Matriz de distancias: distancias euclidianas por pares entre todas las ciudades.
+
+\item Función objetivo del TSP: longitud de un tour cerrado que visita todas las ciudades y regresa al origen.
+
+\item Para el método exacto (Branch & X), se utiliza un subconjunto de 9 ciudades para que la búsqueda finalice en un tiempo razonable.
+\end{itemize}
+\section{Branch \& X (Bound / Cut / Price)}
+
+Estrictamente, Branch & Bound (B&B) es un método exacto, no una metaheurística. Se incluye como primer caso porque entrega una referencia de solución óptima comprobable, contra la cual se pueden comparar más adelante los resultados de los métodos heurísticos (Tabu Search, ACO, Algoritmo Genético y Simulated Annealing), tanto en calidad de solución como en costo computacional.
+
+\subsection{Contexto: dónde se ubica Branch & X}
+
+Problemas combinatorios difíciles (TSP, Knapsack, Programación Entera) tienen un conjunto de soluciones factibles finito pero astronómicamente grande; revisarlas todas mediante fuerza bruta es inviable.
+
+Branch & Bound organiza el espacio de soluciones en un árbol y utiliza una cota barata para demostrar que subárboles completos no pueden contener el óptimo, descartándolos sin explorarlos.
+
+Es un método exacto: si finaliza, devuelve el óptimo global junto con un certificado de optimalidad basado en la cota utilizada.
+
+\begin{table}[H]
+\centering
+\caption{Variantes de Branch \& X}
+
+\begin{tabular}{|p{3cm}|p{10cm}|}
+\hline
+
+\textbf{Variante} & \textbf{Descripción} \\
+\hline
+
+Branch \& Bound &
+Utiliza cotas para eliminar regiones del espacio de búsqueda que no pueden contener soluciones óptimas.
+\\
+\hline
+
+Branch \& Cut &
+Agrega desigualdades válidas (cortes) para fortalecer la relajación antes de ramificar.
+\\
+\hline
+
+Branch \& Price &
+Genera dinámicamente variables o columnas prometedoras durante la búsqueda.
+\\
+\hline
+
+\end{tabular}
+
+\end{table}
+
+\subsection{Los tres ingredientes}
+
+\begin{itemize}
+\item \textbf{Ramificación (Branching):} divide el problema actual en subproblemas cuya unión cubre todas las soluciones restantes.
+
+\item \textbf{Acotamiento (Bounding):} calcula una estimación optimista del mejor valor objetivo alcanzable en un subárbol.
+
+\item \textbf{Poda (Pruning):} si la cota optimista de un nodo no mejora la mejor solución encontrada hasta el momento, todo el subárbol se descarta.
+\end{itemize}
+
+\subsection{Pseudocódigo de referencia}
+
+\begin{algorithm}[H]
+\caption{Branch and Bound}
+\begin{algorithmic}[1]
+
+\State $incumbent \gets None$
+\State $best_value \gets +\infty$
+\State Insertar nodo raíz
+
+\While{existan nodos sin explorar}
+
+\State Extraer nodo
+
+\If{el nodo representa una solución completa}
+
+```
+\If{$value(node) < best\_value$}
+    \State $best\_value \gets value(node)$
+    \State $incumbent \gets node$
+\EndIf
+
+\State Continuar
+```
+
+\EndIf
+
+\If{$bound(node) \geq best_value$}
+\State Podar nodo
+\State Continuar
+\EndIf
+
+\For{cada hijo generado por $branch(node)$}
+\State Insertar hijo
+\EndFor
+
+\EndWhile
+
+\State \Return $(incumbent,best_value)$
+
+\end{algorithmic}
+\end{algorithm}
+
+Mientras más ajustada sea la cota y mejor el orden de ramificación, mayor será la poda lograda.
+
+\subsection{Caso de estudio A --- TSP por Branch & Bound}
+
+Se utiliza la instancia compartida del TSP, restringida a sus primeras nueve ciudades para mantener tiempos razonables de ejecución.
+
+\begin{itemize}
+\item Ramificación: se fija la ciudad inicial en 0 y se construye un camino parcial ciudad por ciudad.
+
+\item Acotamiento: dado un camino parcial que termina en la ciudad \texttt{last} habiendo visitado el conjunto $S$, se estima el costo restante mediante las aristas admisibles más baratas.
+
+\item La suma del costo acumulado y dicha estimación proporciona una cota inferior válida para el costo total del tour.
+\end{itemize}
+
+La implementación de referencia se contrasta mediante un algoritmo de fuerza bruta, comparando tanto el costo óptimo como el número de nodos explorados.
+
+\subsection{Caso de estudio B --- Knapsack 0/1 por Branch & Bound}
+
+El problema de la mochila 0/1 constituye uno de los ejemplos clásicos de aplicación de Branch & Bound.
+
+\begin{itemize}
+\item Ramificación: para cada ítem se decide incluirlo o excluirlo.
+
+\item Acotamiento: se utiliza la relajación fraccionaria de la mochila para obtener una cota superior optimista.
+
+\item Poda: se descartan nodos cuya cota no supere la mejor solución encontrada.
+\end{itemize}
+
+La implementación se compara contra una solución exacta obtenida mediante programación dinámica con complejidad:
+
+[
+O(n \cdot capacidad)
+]
+
+\subsection{Branch & Cut (ilustración conceptual)}
+
+Branch & Cut combina Branch & Bound con planos de corte.
+
+La relajación lineal puede producir soluciones fraccionarias que violan restricciones estructurales del problema original. Antes de ramificar, se agregan desigualdades válidas que eliminan dichas soluciones fraccionarias.
+
+Para el TSP, los cortes más conocidos son las restricciones de eliminación de subtours.
+
+Sea $x_{ij}$ una variable binaria que indica si la arista $(i,j)$ pertenece al tour.
+
+Para cualquier subconjunto propio de ciudades $S$, debe cumplirse:
+
+[
+\sum_{i\in S}
+\sum_{j\in S}
+x_{ij}
+\le |S|-1
+]
+
+Esta restricción evita la aparición de ciclos cerrados independientes dentro de un subconjunto de ciudades.
+
+\subsection{Parámetros, compromisos y complejidad}
+
+\begin{itemize}
+
+\item El costo en el peor caso es exponencial:
+[
+O(2^n)
+]
+para Knapsack y
+
+[
+O(n!)
+]
+para TSP.
+
+\item La calidad de la cota es el factor más importante para lograr una poda efectiva.
+
+\item El orden de ramificación influye significativamente en la velocidad de convergencia.
+
+\item Las estrategias de búsqueda en profundidad consumen menos memoria que las estrategias best-first.
+\end{itemize}
+
+Branch & X resulta apropiado cuando se necesita una solución óptima demostrable y el tamaño de la instancia permite finalizar la búsqueda en un tiempo razonable.
+
+\subsection{Referencias}
+
+\begin{itemize}
+\item Land & Doig (1960). \textit{An Automatic Method of Solving Discrete Programming Problems}.
+
+\item Wolsey (1998). \textit{Integer Programming}.
+
+\item Applegate, Bixby, Chvátal y Cook (2006). \textit{The Traveling Salesman Problem}.
+\end{itemize}
+
+\subsection{Correspondencia con el código}
+
+El esqueleto correspondiente a este caso es:
+
+\texttt{01_branch_and_bound_skeleton.py}
+
+El archivo define las funciones:
+
+\begin{itemize}
+\item \texttt{tsp_branch_and_bound}
+\item \texttt{tsp_brute_force}
+\item \texttt{knapsack_branch_and_bound}
+\item \texttt{knapsack_dp}
+\item \texttt{subtour_elimination_demo}
+\end{itemize}
+
+además de un bloque principal que prepara las instancias de prueba para TSP y Knapsack.
+\section{Tabu Search}
+
+Tabu Search (TS), introducida por Fred Glover (1986), es una metaheurística de trayectoria basada en búsqueda local con memoria. En cada iteración se mueve hacia el mejor vecino disponible, incluso cuando dicho vecino empeora la solución actual, utilizando una memoria de corto plazo denominada \textit{lista tabú} para evitar ciclos.
+
+Esta estrategia permite escapar de óptimos locales que suelen atrapar a los métodos de búsqueda local convencionales.
+
+\subsection{Ideas centrales}
+
+\begin{itemize}
+
+\item \textbf{Vecindario $N(s)$}: conjunto de soluciones alcanzables desde una solución $s$ mediante una modificación pequeña.
+
+\item \textbf{Movimiento siempre}: en cada iteración se selecciona el mejor vecino admisible, incluso cuando representa un deterioro de la función objetivo.
+
+\item \textbf{Lista tabú}: conjunto de movimientos o atributos temporalmente prohibidos para evitar regresar inmediatamente a estados previamente visitados.
+
+\item \textbf{Tenure}: número de iteraciones durante las cuales un movimiento permanece prohibido.
+
+\item \textbf{Criterio de aspiración}: permite ignorar una restricción tabú si el movimiento conduce a una solución mejor que cualquier otra encontrada previamente.
+
+\end{itemize}
+
+\subsection{Pseudocódigo de referencia}
+
+\begin{algorithm}[H]
+\caption{Tabu Search}
+\begin{algorithmic}[1]
+
+\State $s \gets s_0$
+\State $s_{best} \gets s_0$
+\State $TabuList \gets \emptyset$
+
+\For{$it = 1$ hasta $max_iter$}
+
+\State Generar vecinos admisibles
+
+\State Seleccionar:
+
+[
+s \leftarrow
+\arg\min_{s' \in N(s)}
+cost(s')
+]
+
+\State Marcar el movimiento elegido como tabú durante \textit{tenure} iteraciones
+
+\If{$cost(s) < cost(s_{best})$}
+\State $s_{best} \gets s$
+\EndIf
+
+\EndFor
+
+\State \Return $s_{best}$
+
+\end{algorithmic}
+\end{algorithm}
+
+Opcionalmente puede utilizarse una memoria de largo plazo para favorecer la diversificación o intensificación de la búsqueda.
+
+\subsection{Motor genérico de Tabu Search}
+
+El motor es independiente del problema específico.
+
+Recibe:
+
+\begin{itemize}
+\item Una solución inicial.
+\item Una función generadora de vecinos.
+\item Una función de costo.
+\item La longitud de la lista tabú.
+\item El número máximo de iteraciones.
+\end{itemize}
+
+El algoritmo administra automáticamente la memoria tabú, el criterio de aspiración y el seguimiento de la mejor solución encontrada.
+
+\subsection{Caso de estudio A --- TSP con vecindario 2-opt}
+
+Para el Problema del Vendedor Viajero se utiliza el operador 2-opt.
+
+Un movimiento 2-opt elimina dos aristas del tour y reconecta los segmentos obtenidos de manera alternativa, equivalente a invertir un segmento de la permutación.
+
+El atributo almacenado en la lista tabú corresponde a los extremos del segmento invertido, evitando revertir inmediatamente el mismo movimiento.
+
+\subsubsection{Efecto de la tenencia tabú}
+
+La longitud de la memoria tiene una influencia directa sobre el comportamiento del algoritmo.
+
+\begin{itemize}
+
+\item Tenencias pequeñas favorecen la intensificación, explorando en profundidad una región prometedora.
+
+\item Tenencias grandes favorecen la diversificación, obligando a la búsqueda a desplazarse hacia nuevas regiones del espacio de soluciones.
+
+\end{itemize}
+
+El repositorio compara valores de tenencia iguales a:
+
+[
+1,;5,;15,;40
+]
+
+sobre la misma instancia del TSP.
+
+\subsection{Caso de estudio B --- Knapsack 0/1}
+
+En el problema de la mochila, el vecindario se construye mediante cambios de un único bit.
+
+Cada movimiento consiste en:
+
+\begin{itemize}
+\item Agregar un ítem.
+\item Eliminar un ítem.
+\end{itemize}
+
+Un algoritmo puramente voraz se detiene al alcanzar un óptimo local. En cambio, Tabu Search puede aceptar movimientos temporalmente desfavorables para alcanzar posteriormente soluciones de mayor calidad.
+
+Esta capacidad constituye una de sus principales ventajas frente a la búsqueda local convencional.
+
+\subsection{Parámetros, compromisos y complejidad}
+
+\begin{itemize}
+
+\item La tenencia tabú es el parámetro más importante.
+
+\item Una regla empírica frecuente consiste en utilizar:
+
+[
+tenure \approx \sqrt{n}
+]
+
+donde $n$ representa el tamaño del problema.
+
+\item El tamaño del vecindario domina el costo computacional.
+
+\item Para un vecindario 2-opt en TSP existen aproximadamente:
+
+[
+O(n^2)
+]
+
+vecinos posibles por iteración.
+
+\item La evaluación incremental del costo suele reducir significativamente los tiempos de ejecución.
+
+\item El criterio de aspiración evita que la lista tabú bloquee movimientos excepcionalmente buenos.
+
+\end{itemize}
+
+\subsection{Fortalezas y debilidades}
+
+\paragraph{Fortalezas}
+
+\begin{itemize}
+\item Fácil de implementar.
+\item Muy efectivo en problemas combinatorios.
+\item Escapa de óptimos locales.
+\item Determinista para una misma configuración inicial.
+\end{itemize}
+
+\paragraph{Debilidades}
+
+\begin{itemize}
+\item Sensible a la elección de la tenencia.
+\item Dependiente del diseño del vecindario.
+\item Los vecindarios grandes pueden resultar costosos.
+\end{itemize}
+
+\subsection{Referencias}
+
+\begin{itemize}
+
+\item Glover, F. (1986). \textit{Future Paths for Integer Programming and Links to Artificial Intelligence}.
+
+\item Glover, F. y Laguna, M. (1997). \textit{Tabu Search}.
+
+\end{itemize}
+
+\subsection{Correspondencia con el código}
+
+El archivo asociado es:
+
+\texttt{02_tabu_search_skeleton.py}
+
+Las funciones principales incluidas son:
+
+\begin{itemize}
+
+\item \texttt{tabu_search}
+
+\item \texttt{two_opt_neighbors}
+
+\item \texttt{tsp_cost}
+
+\item \texttt{knapsack_bitflip_neighbors}
+
+\item \texttt{knapsack_value}
+
+\end{itemize}
+\section{Ant Colony Optimization (ACO)}
+
+Ant Colony Optimization (ACO), propuesta por Marco Dorigo en 1992, es una metaheurística poblacional inspirada en el comportamiento colectivo de las hormigas reales.
+
+Las hormigas depositan feromonas sobre los caminos que recorren. Los caminos más cortos reciben más refuerzo debido a que son recorridos con mayor frecuencia, provocando que progresivamente más hormigas los seleccionen.
+
+Este mecanismo de comunicación indirecta se conoce como \textit{estigmergia}.
+
+\subsection{Construcción probabilística de soluciones}
+
+Las hormigas construyen una solución paso a paso.
+
+Si una hormiga se encuentra en la ciudad $i$, la probabilidad de seleccionar una ciudad no visitada $j$ está dada por:
+
+\begin{equation}
+p_{ij}
+======
+
+\frac{
+\tau_{ij}^{\alpha}
+\eta_{ij}^{\beta}
+}
+{
+\sum\limits_{l \in \mathcal{N}}
+\tau_{il}^{\alpha}
+\eta_{il}^{\beta}
+}
+\end{equation}
+
+donde:
+
+\begin{itemize}
+
+\item $\tau_{ij}$ representa la cantidad de feromona presente sobre la arista $(i,j)$.
+
+\item $\eta_{ij}$ corresponde a la información heurística:
+
+[
+\eta_{ij}
+=========
+
+\frac{1}{d_{ij}}
+]
+
+siendo $d_{ij}$ la distancia entre las ciudades $i$ y $j$.
+
+\item $\alpha$ controla la influencia de la feromona.
+
+\item $\beta$ controla la influencia de la heurística.
+
+\end{itemize}
+
+Valores altos de $\alpha$ favorecen la experiencia acumulada, mientras que valores altos de $\beta$ favorecen decisiones más voraces basadas en la distancia.
+
+\subsection{Actualización de feromonas}
+
+Una vez construidas todas las soluciones de la iteración, las feromonas son actualizadas.
+
+La regla general es:
+
+\begin{equation}
+\tau_{ij}
+\leftarrow
+(1-\rho)\tau_{ij}
++
+\sum_{k=1}^{m}
+\Delta\tau_{ij}^{k}
+\end{equation}
+
+donde:
+
+\begin{itemize}
+
+\item $\rho$ es la tasa de evaporación.
+
+\item $m$ es el número total de hormigas.
+
+\item $\Delta\tau_{ij}^{k}$ representa la contribución de la hormiga $k$.
+
+\end{itemize}
+
+La contribución individual se calcula como:
+
+\begin{equation}
+\Delta\tau_{ij}^{k}
+===================
+
+\begin{cases}
+\dfrac{Q}{L_k}
+&
+\text{si la hormiga } k \text{ utilizó la arista } (i,j)
+[0.5em]
+0
+&
+\text{en otro caso}
+\end{cases}
+\end{equation}
+
+donde:
+
+\begin{itemize}
+
+\item $Q$ es una constante positiva.
+
+\item $L_k$ corresponde a la longitud total del recorrido realizado por la hormiga $k$.
+
+\end{itemize}
+
+Por lo tanto, las mejores soluciones depositan una mayor cantidad de feromona.
+
+\subsection{Pseudocódigo de referencia}
+
+\begin{algorithm}[H]
+\caption{Ant System}
+\begin{algorithmic}[1]
+
+\State Inicializar matriz de feromonas
+
+\For{cada iteración}
+
+```
+\For{cada hormiga}
+
+    \State Construir solución utilizando las probabilidades $p_{ij}$
+
+    \State Evaluar longitud del recorrido
+
+\EndFor
+
+\State Aplicar evaporación
+
+\State Actualizar feromonas
+
+\State Registrar mejor solución
+```
+
+\EndFor
+
+\State \Return Mejor solución encontrada
+
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Caso de estudio A --- TSP}
+
+Se utiliza la instancia compartida del Problema del Vendedor Viajero con 20 ciudades.
+
+Cada hormiga construye un tour completo visitando todas las ciudades exactamente una vez.
+
+A medida que avanza la búsqueda, la feromona se concentra sobre las aristas que pertenecen a recorridos de alta calidad.
+
+La visualización de la matriz de feromonas permite observar la estructura colectiva aprendida por la colonia.
+
+\subsection{Caso de estudio B --- Camino más corto en grafos}
+
+Este experimento reproduce el problema original que inspiró ACO.
+
+Las hormigas deben desplazarse desde un nodo origen hasta un nodo destino dentro de un grafo ponderado.
+
+Las rutas más cortas acumulan progresivamente más feromona, provocando que la colonia converja hacia caminos cercanos al óptimo.
+
+Los resultados pueden compararse con la solución exacta obtenida mediante el algoritmo de Dijkstra.
+
+\subsection{Parámetros principales}
+
+\begin{table}[H]
+\centering
+\caption{Parámetros principales de Ant Colony Optimization}
+\renewcommand{\arraystretch}{1.5}
+
+\begin{tabular}{|l|l|p{8cm}|}
+\hline
+\textbf{Parámetro} & \textbf{Significado} & \textbf{Efecto} \\
+\hline
+
+$\alpha$ &
+Peso de la feromona &
+Favorece la explotación de caminos previamente exitosos.
+\\
+\hline
+
+$\beta$ &
+Peso heurístico &
+Favorece decisiones basadas en la información local.
+\\
+\hline
+
+$\rho$ &
+Tasa de evaporación &
+Incrementa la exploración al reducir la influencia de soluciones antiguas.
+\\
+\hline
+
+Número de hormigas &
+Tamaño de la colonia &
+Mejora la exploración del espacio de búsqueda, aunque aumenta el costo computacional.
+\\
+\hline
+
+$Q$ &
+Escala de depósito &
+Controla la intensidad del refuerzo de feromonas.
+\\
+\hline
+
+\end{tabular}
+\end{table}
+
+\subsection{Complejidad computacional}
+
+Para el TSP, el costo aproximado por iteración es:
+
+[
+O(mn^2)
+]
+
+donde:
+
+\begin{itemize}
+
+\item $m$ es el número de hormigas.
+
+\item $n$ es el número de ciudades.
+
+\end{itemize}
+
+Cada hormiga realiza aproximadamente $n$ decisiones y cada decisión puede evaluar hasta $n$ candidatos.
+
+\subsection{Fortalezas y debilidades}
+
+\paragraph{Fortalezas}
+
+\begin{itemize}
+
+\item Especialmente eficaz para problemas de rutas y grafos.
+
+\item Fácilmente paralelizable.
+
+\item Capaz de equilibrar exploración y explotación.
+
+\item Produce soluciones de alta calidad en problemas combinatorios.
+
+\end{itemize}
+
+\paragraph{Debilidades}
+
+\begin{itemize}
+
+\item Requiere ajustar varios parámetros simultáneamente.
+
+\item Puede converger prematuramente.
+
+\item Su rendimiento depende de la evaporación y la diversidad de la colonia.
+
+\end{itemize}
+
+\subsection{Referencias}
+
+\begin{itemize}
+
+\item Dorigo, M. (1992). \textit{Optimization, Learning and Natural Algorithms}.
+
+\item Dorigo, Maniezzo y Colorni (1996). \textit{Ant System}.
+
+\item Dorigo, M. y Stützle, T. (2004). \textit{Ant Colony Optimization}.
+
+\end{itemize}
+
+\subsection{Correspondencia con el código}
+
+El archivo asociado es:
+
+\texttt{03_ant_colony_optimization_skeleton.py}
+
+Las funciones principales son:
+
+\begin{itemize}
+
+\item \texttt{ant_system_tsp}
+
+\item \texttt{aco_shortest_path}
+
+\end{itemize}
+
+para resolver respectivamente el TSP y el problema de camino más corto.
+\section{Caso 4 --- Algoritmo Genético (GA)}
+
+Los Algoritmos Genéticos (Genetic Algorithms, GA), introducidos por John Holland en 1975, son metaheurísticas poblacionales inspiradas en los mecanismos de evolución biológica y selección natural.
+
+Una población de soluciones candidatas evoluciona a lo largo de múltiples generaciones mediante operadores de selección, cruza y mutación. Los individuos más aptos tienen una mayor probabilidad de transmitir sus características a la siguiente generación.
+
+\subsection{El ciclo evolutivo}
+
+El funcionamiento básico de un Algoritmo Genético puede resumirse en los siguientes pasos:
+
+\begin{enumerate}
+
+\item Generar una población inicial aleatoria.
+
+\item Evaluar la aptitud (\textit{fitness}) de cada individuo.
+
+\item Seleccionar individuos para reproducción.
+
+\item Aplicar operadores de cruza.
+
+\item Aplicar operadores de mutación.
+
+\item Construir una nueva generación.
+
+\item Repetir hasta alcanzar un criterio de parada.
+
+\end{enumerate}
+
+\subsection{Pseudocódigo de referencia}
+
+\begin{algorithm}[H]
+\caption{Genetic Algorithm}
+\begin{algorithmic}[1]
+
+\State Generar población inicial
+
+\State Evaluar aptitud de cada individuo
+
+\For{cada generación}
+
+```
+\State Conservar individuos élite
+
+\While{la nueva población no esté completa}
+
+    \State Seleccionar padres
+
+    \State Aplicar cruza
+
+    \State Aplicar mutación
+
+    \State Insertar descendientes
+
+\EndWhile
+
+\State Reemplazar población
+
+\State Evaluar aptitud
+```
+
+\EndFor
+
+\State \Return Mejor individuo encontrado
+
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Componentes fundamentales}
+
+\subsubsection{Selección}
+
+La selección introduce presión evolutiva hacia soluciones de mayor calidad.
+
+Una estrategia ampliamente utilizada es la selección por torneo, donde se escogen varios individuos aleatoriamente y se selecciona el mejor de ellos para reproducirse.
+
+\subsubsection{Cruza}
+
+La cruza combina información genética proveniente de dos progenitores.
+
+Su objetivo es explotar regiones prometedoras del espacio de búsqueda.
+
+\subsubsection{Mutación}
+
+La mutación introduce modificaciones aleatorias en los individuos.
+
+Este mecanismo permite mantener diversidad genética y evitar convergencia prematura.
+
+\subsubsection{Elitismo}
+
+El elitismo consiste en copiar directamente los mejores individuos hacia la siguiente generación.
+
+De esta forma se garantiza que la mejor solución encontrada nunca se pierda.
+
+\subsection{Motor genérico de Algoritmo Genético}
+
+El motor genérico maximiza una función de aptitud.
+
+Cuando el problema original es de minimización, puede utilizarse la transformación:
+
+[
+fitness = -f(x)
+]
+
+permitiendo convertir el problema en uno de maximización.
+
+Las funciones de selección, cruza y mutación son independientes del dominio específico del problema.
+
+\subsection{Caso de estudio A --- TSP con codificación por permutación}
+
+En el Problema del Vendedor Viajero se utiliza una representación basada en permutaciones.
+
+\paragraph{Cromosoma}
+
+Cada cromosoma corresponde a una permutación de las ciudades.
+
+[
+(0,4,2,1,3,\ldots)
+]
+
+representando el orden de visita.
+
+\paragraph{Cruza Order Crossover (OX)}
+
+El operador OX funciona de la siguiente manera:
+
+\begin{enumerate}
+
+\item Seleccionar un segmento aleatorio del primer progenitor.
+
+\item Copiar dicho segmento al descendiente.
+
+\item Completar las posiciones restantes utilizando el orden relativo del segundo progenitor.
+
+\end{enumerate}
+
+Este operador garantiza que el resultado continúe siendo una permutación válida.
+
+\paragraph{Mutación por inversión}
+
+La mutación consiste en seleccionar un segmento aleatorio e invertir su orden.
+
+Este operador es similar al movimiento 2-opt utilizado en Tabu Search.
+
+\subsection{Caso de estudio B --- Optimización continua con la función Rastrigin}
+
+El mismo motor genético puede utilizarse para optimización continua modificando únicamente la representación y los operadores.
+
+\paragraph{Cromosoma}
+
+Cada individuo se representa mediante un vector real:
+
+[
+x \in [-5.12,5.12]^d
+]
+
+donde $d$ es la dimensión del problema.
+
+\paragraph{Función objetivo}
+
+La función de Rastrigin es un problema clásico de optimización multimodal:
+
+\begin{equation}
+f(x)
+====
+
+10d
++
+\sum_{i=1}^{d}
+\left(
+x_i^2
+-----
+
+10\cos(2\pi x_i)
+\right)
+\end{equation}
+
+Su mínimo global se encuentra en:
+
+[
+x=(0,0,\ldots,0)
+]
+
+con valor:
+
+[
+f(x)=0
+]
+
+\paragraph{Cruza BLX-$\alpha$}
+
+La cruza BLX-$\alpha$ genera descendientes muestreando valores dentro de un intervalo que contiene a ambos progenitores y se extiende ligeramente más allá de ellos.
+
+Esto favorece la exploración del espacio continuo.
+
+\paragraph{Mutación gaussiana}
+
+La mutación agrega ruido aleatorio con distribución normal:
+
+[
+x_i'
+====
+
+x_i
++
+\mathcal{N}(0,\sigma^2)
+]
+
+donde $\sigma$ controla la intensidad de la perturbación.
+
+\subsection{Parámetros principales}
+
+\begin{table}[H]
+\centering
+\caption{Parámetros principales de Ant Colony Optimization}
+
+\renewcommand{\arraystretch}{1.4}
+
+\begin{tabular}{|p{2.5cm}|p{3.5cm}|p{8cm}|}
+\hline
+
+\rowcolor{gray!25}
+\textbf{Parámetro} &
+\textbf{Significado} &
+\textbf{Efecto}
+\\
+\hline
+
+$\alpha$ &
+Peso de la feromona &
+Valores altos favorecen la explotación de caminos previamente exitosos y pueden acelerar la convergencia.
+\\
+\hline
+
+$\beta$ &
+Peso heurístico &
+Favorece decisiones basadas en la información local, como la distancia entre ciudades.
+\\
+\hline
+
+$\rho$ &
+Tasa de evaporación &
+Valores altos incrementan la exploración al reducir más rápidamente la influencia de soluciones anteriores.
+\\
+\hline
+
+Número de hormigas &
+Tamaño de la colonia &
+Una colonia más grande mejora la exploración del espacio de búsqueda, aunque aumenta el costo computacional.
+\\
+\hline
+
+$Q$ &
+Escala de depósito &
+Controla la intensidad de las actualizaciones de feromona realizadas por las hormigas.
+\\
+\hline
+
+\end{tabular}
+
+\end{table}
+
+\subsection{Complejidad computacional}
+
+El costo aproximado por generación es:
+
+[
+O(P \cdot C_f)
+]
+
+donde:
+
+\begin{itemize}
+
+\item $P$ representa el tamaño de la población.
+
+\item $C_f$ representa el costo de evaluar la función de aptitud.
+
+\end{itemize}
+
+El costo total depende además del número de generaciones ejecutadas.
+
+\subsection{Fortalezas y debilidades}
+
+\paragraph{Fortalezas}
+
+\begin{itemize}
+
+\item Muy generales y flexibles.
+
+\item Aplicables tanto a problemas discretos como continuos.
+
+\item Fácilmente paralelizables.
+
+\item Robustez frente a óptimos locales.
+
+\end{itemize}
+
+\paragraph{Debilidades}
+
+\begin{itemize}
+
+\item Gran cantidad de parámetros a ajustar.
+
+\item Posibilidad de convergencia prematura.
+
+\item No garantizan optimalidad.
+
+\end{itemize}
+
+\subsection{Referencias}
+
+\begin{itemize}
+
+\item Holland, J. (1975). \textit{Adaptation in Natural and Artificial Systems}.
+
+\item Goldberg, D. (1989). \textit{Genetic Algorithms in Search, Optimization and Machine Learning}.
+
+\item Eiben, A. y Smith, J. (2015). \textit{Introduction to Evolutionary Computing}.
+
+\end{itemize}
+
+\subsection{Correspondencia con el código}
+
+El archivo asociado es:
+
+\texttt{04_genetic_algorithm_skeleton.py}
+
+Las funciones principales incluyen:
+
+\begin{itemize}
+
+\item \texttt{genetic_algorithm}
+
+\item \texttt{tournament_selection}
+
+\item \texttt{order_crossover}
+
+\item \texttt{inversion_mutation}
+
+\item \texttt{rastrigin}
+
+\item \texttt{blx_alpha_crossover}
+
+\item \texttt{gaussian_mutation}
+
+\end{itemize}
+\section{Simulated Annealing (SA)}
+
+Simulated Annealing (SA), propuesto por Kirkpatrick, Gelatt y Vecchi en 1983, es una metaheurística de trayectoria inspirada en el proceso físico de recocido de metales.
+
+Durante el recocido, un material es calentado y posteriormente enfriado de manera gradual para alcanzar estados de baja energía. Simulated Annealing traslada esta idea a la optimización, interpretando la función objetivo como una energía y utilizando una temperatura artificial para controlar la exploración del espacio de búsqueda.
+
+La principal característica de SA es que puede aceptar soluciones peores de forma probabilística, permitiéndole escapar de óptimos locales.
+
+\subsection{Regla de aceptación de Metropolis}
+
+Sea:
+
+[
+\Delta = cost(s') - cost(s)
+]
+
+la diferencia entre el costo del vecino propuesto y la solución actual.
+
+\begin{itemize}
+
+\item Si $\Delta \leq 0$, el movimiento se acepta siempre.
+
+\item Si $\Delta > 0$, el movimiento se acepta con probabilidad:
+
+\begin{equation}
+P(\text{aceptar})
+=================
+
+\exp
+\left(
+-\frac{\Delta}{T}
+\right)
+\end{equation}
+
+\end{itemize}
+
+donde $T$ representa la temperatura actual.
+
+\subsection{Interpretación de la temperatura}
+
+\begin{itemize}
+
+\item Temperaturas altas favorecen la exploración.
+
+\item Temperaturas bajas favorecen la explotación.
+
+\item Cuando $T \rightarrow 0$, el comportamiento se aproxima al de una búsqueda local voraz.
+
+\end{itemize}
+
+\subsection{Enfriamiento geométrico}
+
+La estrategia más utilizada consiste en actualizar la temperatura mediante:
+
+\begin{equation}
+T
+\leftarrow
+\alpha T
+\end{equation}
+
+donde:
+
+[
+0.8 < \alpha < 0.999
+]
+
+Valores cercanos a 1 producen un enfriamiento lento y generalmente soluciones de mejor calidad.
+
+\subsection{Pseudocódigo de referencia}
+
+\begin{algorithm}[H]
+\caption{Simulated Annealing}
+\begin{algorithmic}[1]
+
+\State $s \gets s_0$
+
+\State $s_{best} \gets s_0$
+
+\State $T \gets T_0$
+
+\For{$i=1$ hasta $max_iter$}
+
+```
+\State Generar vecino aleatorio $s'$
+
+\State $\Delta \gets cost(s') - cost(s)$
+
+\If{$\Delta \leq 0$}
+    \State Aceptar vecino
+\ElsIf{$rand() < e^{-\Delta/T}$}
+    \State Aceptar vecino
+\EndIf
+
+\If{$cost(s) < cost(s_{best})$}
+    \State $s_{best} \gets s$
+\EndIf
+
+\State $T \gets \alpha T$
+```
+
+\EndFor
+
+\State \Return $s_{best}$
+
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Motor genérico}
+
+El motor de Simulated Annealing es independiente del problema.
+
+Recibe:
+
+\begin{itemize}
+
+\item Una solución inicial.
+
+\item Una función de costo.
+
+\item Un generador de vecinos.
+
+\item Una temperatura inicial.
+
+\item Una tasa de enfriamiento.
+
+\end{itemize}
+
+Además registra la evolución del costo y de la temperatura para facilitar el análisis del proceso de búsqueda.
+
+\subsection{Caso de estudio A --- TSP con movimientos 2-opt}
+
+En el Problema del Vendedor Viajero se utiliza un movimiento 2-opt aleatorio para generar vecinos.
+
+Cada vecino se obtiene invirtiendo un segmento aleatorio del tour actual.
+
+Durante las primeras etapas del algoritmo se aceptan numerosas soluciones peores, permitiendo explorar diferentes regiones del espacio de búsqueda.
+
+A medida que la temperatura disminuye, la búsqueda se vuelve progresivamente más selectiva.
+
+\subsection{Caso de estudio B --- Optimización continua con Rastrigin}
+
+Simulated Annealing también puede aplicarse a espacios continuos.
+
+En este caso, un vecino se obtiene agregando una perturbación gaussiana:
+
+[
+x'
+==
+
+x
++
+\mathcal{N}(0,\sigma^2)
+]
+
+La función Rastrigin constituye un escenario particularmente desafiante debido a la gran cantidad de mínimos locales presentes en el espacio de búsqueda.
+
+La aceptación probabilística de movimientos peores permite que SA escape de dichos mínimos y explore nuevas regiones.
+
+\subsection{Parámetros principales}
+
+\begin{itemize}
+
+\item Temperatura inicial $T_0$.
+
+\item Tasa de enfriamiento $\alpha$.
+
+\item Número máximo de iteraciones.
+
+\item Tamaño de los movimientos vecinos.
+
+\end{itemize}
+
+Una práctica habitual consiste en seleccionar $T_0$ de manera que la probabilidad inicial de aceptación sea cercana a:
+
+[
+0.8
+]
+
+para movimientos típicos.
+
+\subsection{Complejidad computacional}
+
+La complejidad depende principalmente del número de iteraciones ejecutadas.
+
+Si el costo de evaluar una solución es $C_f$, entonces:
+
+[
+O(max_iter \cdot C_f)
+]
+
+representa una aproximación razonable del costo total.
+
+\subsection{Fortalezas y debilidades}
+
+\paragraph{Fortalezas}
+
+\begin{itemize}
+
+\item Implementación sencilla.
+
+\item Muy bajo consumo de memoria.
+
+\item Aplicable a una gran variedad de problemas.
+
+\item Buena capacidad para escapar de óptimos locales.
+
+\end{itemize}
+
+\paragraph{Debilidades}
+
+\begin{itemize}
+
+\item Sensible a la elección de la temperatura inicial.
+
+\item Dependiente del esquema de enfriamiento.
+
+\item Puede requerir muchas iteraciones para converger.
+
+\end{itemize}
+
+\subsection{Referencias}
+
+\begin{itemize}
+
+\item Kirkpatrick, Gelatt y Vecchi (1983). \textit{Optimization by Simulated Annealing}.
+
+\item Metropolis et al. (1953). \textit{Equation of State Calculations by Fast Computing Machines}.
+
+\item Aarts y Korst (1989). \textit{Simulated Annealing and Boltzmann Machines}.
+
+\end{itemize}
+
+\subsection{Correspondencia con el código}
+
+El archivo asociado es:
+
+\texttt{05_simulated_annealing_skeleton.py}
+
+Las funciones principales incluyen:
+
+\begin{itemize}
+
+\item \texttt{simulated_annealing}
+
+\item \texttt{tsp_neighbor}
+
+\item \texttt{tsp_cost}
+
+\item \texttt{estimate_initial_temperature}
+
+\item \texttt{rastrigin}
+
+\item \texttt{gaussian_step}
+
+\end{itemize}
+
+\section{Conclusiones}
+
+Los cinco casos descritos cubren una parte importante del espectro de técnicas utilizadas para resolver problemas de optimización combinatoria y continua.
+
+Branch & X constituye el único enfoque que garantiza la obtención del óptimo global, aunque a costa de un crecimiento exponencial en el peor caso. Esta característica limita su aplicabilidad a instancias relativamente pequeñas o altamente estructuradas.
+
+Las metaheurísticas estudiadas sacrifican dicha garantía de optimalidad para obtener tiempos de ejecución considerablemente menores y una mejor escalabilidad frente a problemas de gran tamaño.
+
+Tabu Search y Simulated Annealing representan enfoques de trayectoria, donde una única solución evoluciona a lo largo del proceso de búsqueda. Sin embargo, ambos utilizan mecanismos distintos para escapar de óptimos locales: memoria explícita en el caso de Tabu Search y aceptación probabilística de movimientos desfavorables en Simulated Annealing.
+
+Por otro lado, Ant Colony Optimization y los Algoritmos Genéticos pertenecen a la familia de métodos poblacionales. Ambos exploran simultáneamente múltiples regiones del espacio de búsqueda mediante agentes cooperativos o individuos evolutivos.
+
+La utilización de una instancia compartida del Problema del Vendedor Viajero, junto con ejemplos adicionales en dominios diferentes como Knapsack 0/1, búsqueda de caminos y optimización continua mediante la función Rastrigin, permite evidenciar tanto las diferencias como la versatilidad de cada método.
+
+En términos generales, no existe una metaheurística universalmente superior. La elección del método más adecuado depende de las características particulares del problema, los recursos computacionales disponibles y el equilibrio deseado entre calidad de solución y tiempo de ejecución.
+
+La implementación práctica de los esqueletos proporcionados constituye el siguiente paso para consolidar la comprensión de los conceptos presentados y evaluar experimentalmente el comportamiento de cada técnica.
+
+\end{document}
